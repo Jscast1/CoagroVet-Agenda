@@ -5,6 +5,9 @@ import Button from '../components/Button.jsx'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import PasswordPrompt from '../components/PasswordPrompt.jsx'
 import PasswordInput from '../components/PasswordInput.jsx'
+import AppearanceSettings from '../components/settings/AppearanceSettings.jsx'
+import ServiceCatalogSettings from '../components/settings/ServiceCatalogSettings.jsx'
+import ProfileSettings from '../components/settings/ProfileSettings.jsx'
 import Field, { inputClass } from '../components/agendar/Field.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import {
@@ -128,13 +131,13 @@ export default function Ajustes() {
     return () => clearTimeout(t)
   }, [revealed])
 
+  // Empleados: solo ven la apariencia
   if (!isAdmin) {
     return (
       <>
-        <PageHeader title="Ajustes" />
-        <p className="rounded-xl bg-white p-8 text-center text-sm text-muted shadow-sm ring-1 ring-black/5">
-          Aún no hay ajustes disponibles para tu cuenta.
-        </p>
+        <PageHeader title="Ajustes" description="Configuración del sistema." />
+        <ProfileSettings />
+        <AppearanceSettings />
       </>
     )
   }
@@ -177,6 +180,8 @@ export default function Ajustes() {
   return (
     <>
       <PageHeader title="Ajustes" description="Configuración del sistema." />
+
+      <AppearanceSettings />
 
       <section className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-black/5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -295,7 +300,8 @@ export default function Ajustes() {
           )}
         </div>
       </section>
-
+      
+      <ServiceCatalogSettings />
       <PasswordPrompt
         open={!!promptFor}
         title="Confirma que eres tú"

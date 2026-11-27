@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Trash2 } from 'lucide-react'
 import Button from '../Button.jsx'
 import StatusBadge from '../agenda/StatusBadge.jsx'
+import DeleteRecordDialog from './DeleteRecordDialog.jsx'
+import { useAuth } from '../../context/AuthContext.jsx'
 import { getPetRecord } from '../../lib/api.js'
 import { currentAgeMonths, formatAgeMonths, formatShortDate, formatTime } from '../../lib/dates.js'
 
@@ -21,9 +23,11 @@ const Card = ({ title, children }) => (
   </section>
 )
 
-export default function Expediente({ petId, onBack }) {
+export default function Expediente({ petId, onBack, onDeleted }) {
+  const { user } = useAuth()
   const [record, setRecord] = useState(null)
   const [error, setError] = useState(null)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     getPetRecord(petId).then(setRecord).catch((e) => setError(e.message))
@@ -52,13 +56,23 @@ export default function Expediente({ petId, onBack }) {
     <>
       {backButton}
 
-      <div className="mb-5 rounded-xl bg-navy-700 p-5 text-white sm:p-6">
-        <p className="text-xs text-white/60">Expediente de la mascota</p>
-        <h1 className="text-2xl font-extrabold">{pet.name}</h1>
-        <p className="text-sm text-white/80">
-          {[pet.species, pet.breed].filter(Boolean).join(' · ')} · {done}{' '}
-          {done === 1 ? 'visita completada' : 'visitas completadas'}
-        </p>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-xl bg-navy-700 p-5 text-white sm:p-6">
+        <div>
+          <p className="text-xs text-white/60">Expediente de la mascota</p>
+          <h1 className="text-2xl font-extrabold">{pet.name}</h1>
+          <p className="text-sm text-white/80">
+            {[pet.species, pet.breed].filter(Boolean).join(' · ')} · {done}{' '}
+            {done === 1 ? 'visita completada' : 'visitas completadas'}
+          </p>
+        </div>
+        {user.role === 'admin' && (
+          <button
+            onClick={() => setDeleting(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+          >
+            <Trash2 size={16} aria-hidden /> Eliminar expediente
+          </button>
+        )}
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
@@ -118,6 +132,14 @@ export default function Expediente({ petId, onBack }) {
           </ul>
         </Card>
       </div>
+
+      {deleting && (
+        <DeleteRecordDialog
+          target={{ type: 'pet', id: pet.id, name: pet.name }}
+          onClose={() => setDeleting(false)}
+          onDeleted={onDeleted}
+        />
+      )}
     </>
   )
 }

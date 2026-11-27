@@ -11,10 +11,12 @@
 //   appointments  (id, pet_id, owner_id, date, time, duration, status, notes, created_by)
 //   appointment_services (appointment_id, service_id)
 //   appointment_history  (appointment_id, action, user_id, at)
+//   services      (id, name, description, icon, active)
 // ============================================================
 
 import { addDays, toISODate } from './dates.js'
-import { getLoginLog, getSession } from './auth.js'
+import { getLoginLog, getSession, verifyAdminPassword } from './auth.js'
+import { publishEvent } from './events.js'
 
 // TODO API: URL base del backend. Crea un archivo .env con:
 // VITE_API_URL=https://tu-servidor.com/api
@@ -25,6 +27,10 @@ import { getLoginLog, getSession } from './auth.js'
 const actor = () => {
   const s = getSession()
   return { id: s?.id ?? null, name: s?.name ?? 'Desconocido' }
+}
+
+function requireAdmin() {
+  if (getSession()?.role !== 'admin') throw new Error('Solo el administrador puede hacer esto')
 }
 
 const KEY = 'coagrovet:db:v1'
@@ -64,9 +70,9 @@ function expand(db, a) {
   const pet = db.pets.find((p) => p.id === a.petId)
   return {
     ...a,
-    client: owner?.name ?? '—',
+    client: owner?.name ?? 'Cliente eliminado',
     phone: owner?.phone ?? '',
-    patient: pet?.name ?? '—',
+    patient: pet?.name ?? 'Mascota eliminada',
     species: pet?.species ?? '',
     service: a.services.map((s) => s.name).join(', '),
   }
@@ -128,6 +134,7 @@ export async function updateAppointmentStatus(id, status) {
     { action: status, by: actor(), at: new Date().toISOString() },
   ]
   save(db)
+  publishEvent(status, expand(db, appointment), actor())
   return { id, status, history: appointment.history }
 }
 
@@ -261,7 +268,9 @@ export async function createAppointment(payload) {
   }
   db.appointments.push(appointment)
   save(db)
-  return expand(db, appointment)
+  const full = expand(db, appointment)
+  publishEvent('agendada', full, actor())
+  return full
 }
 
 // ------------------------------------------------------------
@@ -316,6 +325,179 @@ export async function getPetRecord(petId) {
   return { pet, owner, appointments, services: Object.values(counts) }
 }
 
+// ------------------------------------------------------------
+// ELIMINAR CLIENTES Y EXPEDIENTES (solo administrador)
+// Reglas: no se puede eliminar si hay citas agendadas pendientes. Las citas ya
+// completadas o canceladas se conservan para los informes, pero sin nombres.
+// TODO API: DELETE /owners/:id y DELETE /pets/:id (el servidor valida el rol, la contraseña
+// del administrador y la regla de citas pendientes). Se recomienda borrado lógico (archivar).
+// ------------------------------------------------------------
+
+// Cuánto afecta eliminar. type: 'owner' | 'pet'
+export async function getDeletionImpact(type, id) {
+  requireAdmin()
+  await wait(100)
+  const db = load()
+  if (type === 'owner') {
+    const apts = db.appointments.filter((a) => a.ownerId === id)
+    return {
+      pets: db.pets.filter((p) => p.ownerId === id).length,
+      appointments: apts.length,
+      scheduled: apts.filter((a) => a.status === 'agendada').length,
+    }
+  }
+  const apts = db.appointments.filter((a) => a.petId === id)
+  return { pets: 1, appointments: apts.length, scheduled: apts.filter((a) => a.status === 'agendada').length }
+}
+
+export async function deleteOwner(id, adminPassword) {
+  requireAdmin()
+  await verifyAdminPassword(adminPassword)
+  const db = load()
+  if (!db.owners.some((o) => o.id === id)) throw new Error('No se encontró al cliente')
+
+  const mine = db.appointments.filter((a) => a.ownerId === id)
+  const scheduled = mine.filter((a) => a.status === 'agendada').length
+  if (scheduled > 0) throw new Error('Tiene citas agendadas. Cancélalas antes de eliminar')
+
+  // El historial se conserva sin datos personales
+  mine.forEach((a) => {
+    a.ownerId = null
+    a.petId = null
+    a.notes = ''
+  })
+  db.pets = db.pets.filter((p) => p.ownerId !== id)
+  db.owners = db.owners.filter((o) => o.id !== id)
+  save(db)
+}
+
+export async function deletePet(id, adminPassword) {
+  requireAdmin()
+  await verifyAdminPassword(adminPassword)
+  const db = load()
+  if (!db.pets.some((p) => p.id === id)) throw new Error('No se encontró el expediente')
+
+  const mine = db.appointments.filter((a) => a.petId === id)
+  const scheduled = mine.filter((a) => a.status === 'agendada').length
+  if (scheduled > 0) throw new Error('Tiene citas agendadas. Cancélalas antes de eliminar')
+
+  mine.forEach((a) => {
+    a.petId = null
+    a.notes = ''
+  })
+  db.pets = db.pets.filter((p) => p.id !== id)
+  save(db)
+}
+
+// ------------------------------------------------------------
+// CATÁLOGO DE SERVICIOS
+// TODO API: GET /services · POST /services · PUT /services/:id
+//           PATCH /services/:id (activar o desactivar) · DELETE /services/:id
+// Crear, editar y eliminar solo para el administrador (validar en el servidor).
+// ------------------------------------------------------------
+
+const SERVICES_KEY = 'coagrovet:services:v1'
+
+const SEED_SERVICES = [
+  { id: 'bano', name: 'Baño', icon: 'droplets', active: true, description: 'Limpieza completa con shampoo adecuado al tipo de pelo y piel de tu mascota, con enjuague y secado.' },
+  { id: 'bano-medicado', name: 'Baño medicado', icon: 'shield', active: true, description: 'Baño con productos terapéuticos para mascotas con alguna condición de piel. Se recomienda contar con indicación del veterinario.' },
+  { id: 'corte-pelo', name: 'Corte de pelo', icon: 'scissors', active: true, description: 'Corte según la raza, el estilo que prefieras y las necesidades de tu mascota.' },
+  { id: 'unas', name: 'Corte de uñas y limado', icon: 'paw', active: true, description: 'Recorte y limado de uñas para que tu mascota camine cómoda y evitar lastimaduras.' },
+  { id: 'oidos', name: 'Limpieza de oídos', icon: 'ear', active: true, description: 'Higiene del oído externo para ayudar a prevenir malos olores, acumulación de cera e irritaciones.' },
+  { id: 'dental', name: 'Higiene dental', icon: 'sparkles', active: true, description: 'Limpieza de dientes para reducir el sarro y el mal aliento.' },
+  { id: 'deslanado', name: 'Deslanado', icon: 'wind', active: true, description: 'Retiro del pelo muerto del subpelo en razas de doble capa, para reducir la muda y mantener el pelaje fresco.' },
+  { id: 'cepillado', name: 'Cepillado', icon: 'brush', active: true, description: 'Desenredado y retiro de pelo suelto para mantener el pelaje suave y sin nudos.' },
+  { id: 'colorimetria', name: 'Colorimetría', icon: 'palette', active: true, description: 'Coloración y detalles de color con productos seguros para mascotas.' },
+]
+
+function loadServices() {
+  try {
+    const raw = localStorage.getItem(SERVICES_KEY)
+    if (raw) return JSON.parse(raw)
+  } catch (e) {
+    console.error('No se pudo leer el catálogo de servicios', e)
+  }
+  localStorage.setItem(SERVICES_KEY, JSON.stringify(SEED_SERVICES))
+  return SEED_SERVICES
+}
+
+const saveServices = (list) => localStorage.setItem(SERVICES_KEY, JSON.stringify(list))
+
+const slugify = (s) =>
+  normalize(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'servicio'
+
+// Servicios con la cantidad de citas que los han usado.
+// Por defecto solo los activos (lo que ven agendar e información); el admin pide todos.
+export async function getServices({ includeInactive = false } = {}) {
+  await wait(100)
+  const db = load()
+  const list = loadServices().map((s) => ({
+    ...s,
+    uses: db.appointments.filter((a) => a.services.some((x) => x.id === s.id)).length,
+  }))
+  return includeInactive ? list : list.filter((s) => s.active)
+}
+
+// data: { name, description, icon }
+export async function createService(data) {
+  requireAdmin()
+  await wait()
+  const list = loadServices()
+  if (list.some((s) => normalize(s.name) === normalize(data.name))) {
+    throw new Error('Ya existe un servicio con ese nombre')
+  }
+  const base = slugify(data.name)
+  let id = base
+  while (list.some((s) => s.id === id)) id = `${base}-${Math.random().toString(36).slice(2, 5)}`
+
+  const service = { id, name: data.name.trim(), description: data.description.trim(), icon: data.icon, active: true }
+  saveServices([...list, service])
+  return service
+}
+
+export async function updateService(id, data) {
+  requireAdmin()
+  await wait()
+  const list = loadServices()
+  const index = list.findIndex((s) => s.id === id)
+  if (index === -1) throw new Error('No se encontró el servicio')
+  if (list.some((s) => s.id !== id && normalize(s.name) === normalize(data.name))) {
+    throw new Error('Ya existe un servicio con ese nombre')
+  }
+  list[index] = { ...list[index], name: data.name.trim(), description: data.description.trim(), icon: data.icon }
+  saveServices(list)
+  return list[index]
+}
+
+export async function setServiceActive(id, active) {
+  requireAdmin()
+  await wait(100)
+  const list = loadServices()
+  const service = list.find((s) => s.id === id)
+  if (!service) throw new Error('No se encontró el servicio')
+  if (!active && !list.some((s) => s.active && s.id !== id)) {
+    throw new Error('Debe quedar al menos un servicio activo')
+  }
+  service.active = active
+  saveServices(list)
+}
+
+// Solo se elimina si nunca se usó en una cita; si no, hay que desactivarlo.
+export async function deleteService(id) {
+  requireAdmin()
+  await wait(100)
+  const db = load()
+  const uses = db.appointments.filter((a) => a.services.some((x) => x.id === id)).length
+  if (uses > 0) {
+    throw new Error(`Este servicio ya se usó en ${uses} ${uses === 1 ? 'cita' : 'citas'}. Desactívalo en lugar de eliminarlo`)
+  }
+  const list = loadServices()
+  const target = list.find((s) => s.id === id)
+  if (target?.active && !list.some((s) => s.active && s.id !== id)) {
+    throw new Error('Debe quedar al menos un servicio activo')
+  }
+  saveServices(list.filter((s) => s.id !== id))
+}
 
 // ------------------------------------------------------------
 // INFORMES (ADMINISTRADOR)

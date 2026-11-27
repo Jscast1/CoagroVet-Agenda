@@ -1,16 +1,23 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { PawPrint, Phone, Search } from 'lucide-react'
+import { PawPrint, Phone, Search, Trash2 } from 'lucide-react'
 import PageHeader from '../components/PageHeader.jsx'
 import Button from '../components/Button.jsx'
 import Expediente from '../components/clientes/Expediente.jsx'
+import DeleteRecordDialog from '../components/clientes/DeleteRecordDialog.jsx'
+import { useAuth } from '../context/AuthContext.jsx'
 import { searchOwners } from '../lib/api.js'
 
 export default function Clientes() {
+  const { user } = useAuth()
+  const isAdmin = user.role === 'admin'
   const [query, setQuery] = useState('')
   const [owners, setOwners] = useState(null)
   const [error, setError] = useState(null)
+  const [notice, setNotice] = useState(null)
   const [petId, setPetId] = useState(null)
+  const [toDelete, setToDelete] = useState(null)
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
     if (petId) return
@@ -21,9 +28,20 @@ export default function Clientes() {
     return () => {
       cancelled = true
     }
-  }, [query, petId])
+  }, [query, petId, reload])
 
-  if (petId) return <Expediente petId={petId} onBack={() => setPetId(null)} />
+  if (petId) {
+    return (
+      <Expediente
+        petId={petId}
+        onBack={() => setPetId(null)}
+        onDeleted={() => {
+          setPetId(null)
+          setNotice('El expediente fue eliminado.')
+        }}
+      />
+    )
+  }
 
   return (
     <>
@@ -43,6 +61,7 @@ export default function Clientes() {
         />
       </label>
 
+      {notice && <p className="mb-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{notice}</p>}
       {error && <p className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}.</p>}
 
       {owners && owners.length === 0 && (
@@ -71,10 +90,23 @@ export default function Clientes() {
                 <h2 className="font-bold text-navy-700">{o.name}</h2>
                 <p className="text-sm text-muted">ID {o.dni}</p>
               </div>
-              <p className="flex items-center gap-1.5 text-sm text-ink/80">
-                <Phone size={14} className="text-brand-orange" aria-hidden />
-                {o.phone}
-              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="flex items-center gap-1.5 text-sm text-ink/80">
+                  <Phone size={14} className="text-brand-orange" aria-hidden />
+                  {o.phone}
+                </p>
+                {isAdmin && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setNotice(null)
+                      setToDelete({ type: 'owner', id: o.id, name: o.name })
+                    }}
+                  >
+                    <Trash2 size={16} aria-hidden /> Eliminar cliente
+                  </Button>
+                )}
+              </div>
             </div>
 
             <p className="mb-2 mt-4 text-xs text-muted">
@@ -96,6 +128,18 @@ export default function Clientes() {
           </article>
         ))}
       </div>
+
+      {toDelete && (
+        <DeleteRecordDialog
+          target={toDelete}
+          onClose={() => setToDelete(null)}
+          onDeleted={() => {
+            setNotice(`Se eliminó a ${toDelete.name} y sus expedientes.`)
+            setToDelete(null)
+            setReload((n) => n + 1)
+          }}
+        />
+      )}
     </>
   )
 }

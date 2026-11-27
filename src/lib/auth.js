@@ -4,9 +4,11 @@
 // NO son seguras. En producción las valida el backend.
 //
 // TODO API: reemplazar por:
-//   POST   /auth/login      { username, password, role } -> { token, user }
+//   POST   /auth/login                   { username, password, role } -> { token, user }
+//   POST   /admin/verify-password        { password } -> 200 | 401 (con bloqueo por intentos en el servidor)
 //   GET    /admin/employees              -> lista de empleados (sin contraseña)
 //   POST   /admin/employees              -> crear empleado (el servidor guarda la contraseña cifrada)
+//   PUT    /admin/employees/:id          -> editar empleado
 //   DELETE /admin/employees/:id          -> quitar empleado
 // El servidor debe validar el rol administrador en cada una de estas peticiones.
 // ============================================================
@@ -48,10 +50,11 @@ function readLog() {
   }
 }
 
-// La sesión solo es válida mientras la cuenta siga existiendo
+// La sesión se guarda por pestaña (sessionStorage): así puedes probar con dos usuarios
+// distintos abriendo dos pestañas. Solo es válida mientras la cuenta siga existiendo.
 export function getSession() {
   try {
-    const s = JSON.parse(localStorage.getItem(SESSION_KEY))
+    const s = JSON.parse(sessionStorage.getItem(SESSION_KEY))
     if (!s) return null
     return readUsers().some((u) => u.id === s.id) ? s : null
   } catch {
@@ -68,7 +71,7 @@ export async function login(username, password, role) {
 
   const loginId = `log_${Date.now()}`
   const session = { id: user.id, name: user.name, role: user.role, loginId }
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session))
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session))
 
   // Registro de accesos (para el informe del administrador)
   const log = readLog()
@@ -83,7 +86,7 @@ export function logout() {
     const log = readLog().map((e) => (e.id === session.loginId ? { ...e, logoutAt: new Date().toISOString() } : e))
     localStorage.setItem(LOG_KEY, JSON.stringify(log))
   }
-  localStorage.removeItem(SESSION_KEY)
+  sessionStorage.removeItem(SESSION_KEY)
 }
 
 // Para el informe del administrador
@@ -229,4 +232,24 @@ export async function updateEmployee(id, data) {
   writeUsers(users)
   const { password, ...safe } = updated
   return safe
+}
+
+// ------------------------------------------------------------
+// PERFIL Y VERIFICACIÓN (usados por otras pantallas)
+// ------------------------------------------------------------
+
+// Permite que api.js pida la contraseña del administrador antes de eliminar registros
+export { verifyAdminPassword }
+
+// Datos de la cuenta con la que se inició sesión. Nunca incluye la contraseña.
+// TODO API: GET /me
+export async function getMyProfile() {
+  await wait(100)
+  const session = getSession()
+  if (!session) throw new Error('Tu sesión ya no es válida')
+  const user = readUsers().find((u) => u.id === session.id)
+  if (!user) throw new Error('No se encontró tu cuenta')
+  const { password, ...safe } = user
+  const current = readLog().find((e) => e.id === session.loginId)
+  return { ...safe, sessionSince: current?.loginAt ?? null }
 }

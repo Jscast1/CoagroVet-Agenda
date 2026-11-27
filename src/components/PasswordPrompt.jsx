@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { ShieldCheck } from 'lucide-react'
+import { ShieldCheck, TriangleAlert } from 'lucide-react'
 import Button from './Button.jsx'
 import PasswordInput from './PasswordInput.jsx'
 
 // Pide la contraseña del administrador antes de una acción sensible.
 // onSubmit(password) debe lanzar un error si la contraseña no es correcta.
-export default function PasswordPrompt({ open, title, message, confirmLabel = 'Confirmar', onSubmit, onCancel }) {
+export default function PasswordPrompt({
+  open, title, message, confirmLabel = 'Confirmar', danger = false, onSubmit, onCancel,
+}) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -25,6 +27,8 @@ export default function PasswordPrompt({ open, title, message, confirmLabel = 'C
   }, [open, onCancel])
 
   if (!open) return null
+
+  const Icon = danger ? TriangleAlert : ShieldCheck
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -50,8 +54,12 @@ export default function PasswordPrompt({ open, title, message, confirmLabel = 'C
         className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
       >
         <div className="flex items-start gap-4">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-navy-100 text-navy-700">
-            <ShieldCheck size={22} aria-hidden />
+          <span
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${
+              danger ? 'bg-brand-orange-soft text-brand-orange-dark' : 'bg-navy-100 text-navy-700'
+            }`}
+          >
+            <Icon size={22} aria-hidden />
           </span>
           <div>
             <h2 id="prompt-title" className="text-lg font-extrabold text-navy-700">{title}</h2>
@@ -74,9 +82,19 @@ export default function PasswordPrompt({ open, title, message, confirmLabel = 'C
 
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="ghost" onClick={onCancel} disabled={loading}>Cancelar</Button>
-          <Button type="submit" disabled={loading || !password}>
-            {loading ? 'Verificando…' : confirmLabel}
-          </Button>
+          {danger ? (
+            <button
+              type="submit"
+              disabled={loading || !password}
+              className="inline-flex items-center justify-center rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? 'Verificando…' : confirmLabel}
+            </button>
+          ) : (
+            <Button type="submit" disabled={loading || !password}>
+              {loading ? 'Verificando…' : confirmLabel}
+            </Button>
+          )}
         </div>
       </form>
     </div>

@@ -1,5 +1,6 @@
-import { Menu, Bell } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext.jsx'
+import NotificationBell from './NotificationBell.jsx'
 
 export default function Topbar({ onMenu }) {
   const { user } = useAuth()
@@ -12,9 +13,7 @@ export default function Topbar({ onMenu }) {
       </button>
 
       <div className="ml-auto flex items-center gap-3">
-        <button className="rounded-lg p-2 text-navy-700 hover:bg-surface" aria-label="Notificaciones">
-          <Bell size={20} />
-        </button>
+        <NotificationBell />
         <div className="flex items-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-navy-700 text-sm font-bold text-white">{initials}</span>
           <span className="hidden text-sm font-semibold text-navy-700 md:block">{user.name}</span>

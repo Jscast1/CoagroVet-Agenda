@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, CheckCircle2 } from 'lucide-react'
 import PageHeader from '../components/PageHeader.jsx'
@@ -6,8 +6,8 @@ import Button from '../components/Button.jsx'
 import StepServicio from '../components/agendar/StepServicio.jsx'
 import StepFecha from '../components/agendar/StepFecha.jsx'
 import StepDatos from '../components/agendar/StepDatos.jsx'
-import { createAppointment, findOwnerByDni } from '../lib/api.js'
-import { APPOINTMENT_DURATION, CATEGORY, SERVICES } from '../lib/services.js'
+import { createAppointment, findOwnerByDni, getServices  } from '../lib/api.js'
+import { APPOINTMENT_DURATION, CATEGORY } from '../lib/services.js'
 import {
   currentAgeMonths, formatAge, formatAgeMonths, formatDuration,
   formatLongDate, formatTime, toISODate,
@@ -54,9 +54,15 @@ export default function Agendar() {
   const [saving, setSaving] = useState(false)
   const [submitError, setSubmitError] = useState(null)
   const [done, setDone] = useState(null)
+  const [catalog, setCatalog] = useState(null) // servicios activos del catálogo
+
+  useEffect(() => {
+    getServices().then(setCatalog).catch(() => setCatalog([]))
+  }, [])
+  
 
   const duration = APPOINTMENT_DURATION
-  const picked = SERVICES.filter((s) => services.includes(s.id))
+  const picked = (catalog ?? []).filter((s) => services.includes(s.id))
   const needsPetForm = clientMode === 'new' || selectedPetId === 'new'
   const existingPet = !needsPetForm ? selectedOwner?.pets.find((p) => p.id === selectedPetId) : null
 
@@ -199,7 +205,7 @@ export default function Agendar() {
       </ol>
 
       <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-black/5 sm:p-7">
-        {step === 0 && <StepServicio selected={services} onToggle={toggleService} error={errors.services} />}
+        {step === 0 && <StepServicio catalog={catalog} selected={services} onToggle={toggleService} error={errors.services} />}
         {step === 1 && (
           <StepFecha
             date={date}

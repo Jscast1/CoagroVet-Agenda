@@ -3,15 +3,23 @@ import AppLayout from './components/layout/AppLayout.jsx'
 import Agenda from './pages/Agenda.jsx'
 import Agendar from './pages/Agendar.jsx'
 import Clientes from './pages/Clientes.jsx'
+import Servicios from './pages/Servicios.jsx'
+import Informes from './pages/Informes.jsx'
+import Ajustes from './pages/Ajustes.jsx'
 import Login from './pages/Login.jsx'
 import Placeholder from './pages/Placeholder.jsx'
 import { NAV } from './lib/nav.js'
 import { useAuth } from './context/AuthContext.jsx'
-import Informes from './pages/Informes.jsx'
-import Ajustes from './pages/Ajustes.jsx'
 
 // Módulos que ya tienen pantalla propia
-const READY = { '/agenda': Agenda, '/agendar': Agendar, '/clientes': Clientes, '/informes': Informes, '/ajustes': Ajustes, }
+const READY = {
+  '/agenda': Agenda,
+  '/agendar': Agendar,
+  '/clientes': Clientes,
+  '/servicios': Servicios,
+  '/informes': Informes,
+  '/ajustes': Ajustes,
+}
 
 // Solo deja pasar a usuarios con sesión iniciada
 function RequireAuth({ children }) {

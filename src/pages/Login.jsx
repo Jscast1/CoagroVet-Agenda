@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import Button from '../components/Button.jsx'
 import { inputClass } from '../components/agendar/Field.jsx'
 import PasswordInput from '../components/PasswordInput.jsx'
+import Credits from '../components/layout/Credits.jsx'
 
 export default function Login() {
   const { user, signIn } = useAuth()
@@ -75,6 +76,8 @@ export default function Login() {
         <Button type="submit" disabled={loading} className="mt-5 w-full">
           {loading ? 'Entrando…' : 'Entrar'}
         </Button>
+        
+        <Credits className="mt-6 text-center" />
       </form>
     </div>
   )

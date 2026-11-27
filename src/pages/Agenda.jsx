@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { subscribe } from '../lib/events.js'  
 import { CalendarPlus, ChevronLeft, ChevronRight } from 'lucide-react'
 import PageHeader from '../components/PageHeader.jsx'
 import Button from '../components/Button.jsx'
@@ -12,7 +13,8 @@ import { addDays, formatLongDate, isToday, toISODate } from '../lib/dates.js'
 const FILTERS = ['todas', 'agendada', 'completada', 'cancelada']
 
 export default function Agenda() {
-  const [date, setDate] = useState(toISODate(new Date()))
+  const location = useLocation()
+  const [date, setDate] = useState(location.state?.date ?? toISODate(new Date()))
   const [appointments, setAppointments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -20,6 +22,21 @@ export default function Agenda() {
   const [busyId, setBusyId] = useState(null)
   const [reload, setReload] = useState(0)
   const [changes, setChanges] = useState(0) // avisa al calendario que hubo cambios
+  
+  // Al tocar un aviso, la agenda abre el día de esa cita
+  useEffect(() => {
+    if (location.state?.date) setDate(location.state.date)
+  }, [location.state])
+
+  // Si otra persona cambia algo, la agenda y el calendario se actualizan solos
+  useEffect(
+    () =>
+      subscribe(() => {
+        setReload((n) => n + 1)
+        setChanges((n) => n + 1)
+      }),
+    []
+  )
 
   // Carga las citas cada vez que cambia el día
   useEffect(() => {
