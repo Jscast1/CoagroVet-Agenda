@@ -1,11 +1,17 @@
+import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { LogOut } from 'lucide-react'
+import { Info, LogOut } from 'lucide-react'
 import { NAV } from '../../lib/nav.js'
 import { useAuth } from '../../context/AuthContext.jsx'
+import AboutDialog from './AboutDialog.jsx'
 
 export default function Sidebar({ open, onClose }) {
   const { user, signOut } = useAuth()
+  const [aboutOpen, setAboutOpen] = useState(false)
   const items = NAV.filter((n) => !n.roles || n.roles.includes(user.role))
+
+  const footerButton =
+    'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white'
 
   return (
     <>
@@ -47,14 +53,16 @@ export default function Sidebar({ open, onClose }) {
         <div className="border-t border-white/10 p-4">
           <p className="truncate text-sm font-semibold">{user.name}</p>
           <p className="mb-3 text-xs text-white/60">{user.role === 'admin' ? 'Administrador' : 'Empleado'}</p>
-          <button
-            onClick={signOut}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-          >
+          <button onClick={() => setAboutOpen(true)} className={footerButton}>
+            <Info size={16} aria-hidden /> Acerca de
+          </button>
+          <button onClick={signOut} className={footerButton}>
             <LogOut size={16} aria-hidden /> Cerrar sesión
           </button>
         </div>
       </aside>
+
+      <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </>
   )
 }

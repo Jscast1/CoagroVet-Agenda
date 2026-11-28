@@ -1,9 +1,14 @@
-// Créditos del sistema. Se muestran en el pie de página y en el login.
-export const CREDITS = {
+// Información de "Acerca de". Se muestra en la ventana que abre el botón "i".
+export const ABOUT = {
+  name: 'Coagro Vet',
+  tagline: 'Sistema de citas y expedientes',
+  version: '0.1.0',
   year: 2026,
+  description:
+    'Plataforma para agendar y gestionar las citas de COAGROPET-SPA, con expedientes de mascotas organizados por dueño.',
   team: [
-    { name: 'Said Castillo', role: 'Desarrollo frontend', email: 'saidcas504@gmail.com' },
-    { name: 'Xavier Alcerro', role: 'Desarrollo backend', email: 'xavierlacerro@gmail.com' },
-    { name: 'Fabio Discua', role: 'Base de datos', email: 'fabiodiscuacalix@gmail.com' },
+    { name: 'Said Castillo', email: 'saidcas504@gimail.comm' },
+    { name: 'Xavier Alcerro', email: 'xavieralcerro@gmail.com' },
+    { name: 'Fabio Discua', email: 'fabiodiscuacalix@gmail.com' },
   ],
 }

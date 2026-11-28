@@ -62,10 +62,12 @@ export function getSession() {
   }
 }
 
-export async function login(username, password, role) {
+// El rol (admin o empleado) lo determina la cuenta: no se elige al iniciar sesión.
+// TODO API: POST /auth/login { username, password } -> { token, user: { id, name, role } }
+export async function login(username, password) {
   await wait()
   const user = readUsers().find(
-    (u) => u.username === username.trim().toLowerCase() && u.password === password && u.role === role
+    (u) => u.username === username.trim().toLowerCase() && u.password === password
   )
   if (!user) throw new Error('Usuario o contraseña incorrectos')
 

@@ -6,8 +6,8 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(getSession())
 
-  async function signIn(username, password, role) {
-    setUser(await login(username, password, role))
+  async function signIn(username, password) {
+    setUser(await login(username, password))
   }
 
   function signOut() {
