@@ -1,21 +1,29 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { getSession, login, logout } from '../lib/auth.js'
+import { SESSION_EXPIRED } from '../lib/http.js'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(getSession())
+    const [user, setUser] = useState(getSession())
 
-  async function signIn(username, password) {
-    setUser(await login(username, password))
-  }
+    // Si el servidor rechaza la sesión, vuelve a la pantalla de login
+    useEffect(() => {
+        const onExpired = () => setUser(null)
+        window.addEventListener(SESSION_EXPIRED, onExpired)
+        return () => window.removeEventListener(SESSION_EXPIRED, onExpired)
+    }, [])
 
-  function signOut() {
-    logout()
-    setUser(null)
-  }
+    async function signIn(username, password) {
+        setUser(await login(username, password))
+    }
 
-  return <AuthContext.Provider value={{ user, signIn, signOut }}>{children}</AuthContext.Provider>
+    function signOut() {
+        logout()
+        setUser(null)
+    }
+
+    return <AuthContext.Provider value={{ user, signIn, signOut }}>{children}</AuthContext.Provider>
 }
 
 export const useAuth = () => useContext(AuthContext)
