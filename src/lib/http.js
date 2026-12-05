@@ -1,6 +1,6 @@
-// Comunicación con la API (Odoo). La URL se puede cambiar en el archivo .env:
-//   VITE_API_URL=http://localhost:8069/api
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8069/api').replace(/\/+$/, '')
+// Comunicación con la API (servidor Express). La URL se puede cambiar en el archivo .env:
+//   VITE_API_URL=http://localhost:3000/api
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(/\/+$/, '')
 const SESSION_KEY = 'coagrovet:session'
 
 // Se emite cuando el servidor ya no acepta la sesión (vencida o cuenta quitada)

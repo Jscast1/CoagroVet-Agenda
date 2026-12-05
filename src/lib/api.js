@@ -1,6 +1,6 @@
 // ============================================================
 // CAPA DE DATOS DE COAGRO VET
-// Cada función llama a la API (Odoo). Las reglas y validaciones están en el servidor.
+// Cada función llama a la API. Las reglas y validaciones están en el servidor.
 // ============================================================
 
 import { query, request } from './http.js'
